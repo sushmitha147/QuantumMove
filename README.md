@@ -77,6 +77,11 @@ This repository includes a unified multi-stage [`Dockerfile`](Dockerfile) (React
 1. Open **https://render.com/deploy?repo=https://github.com/sushmitha147/QuantumMove** (or sign in at [dashboard.render.com](https://dashboard.render.com) → **New +** → **Blueprint** → connect `sushmitha147/QuantumMove`).
 2. Render reads `render.yaml` and `Dockerfile`, builds the frontend & Python runtime, and gives you a public `https://quantummove-xxxx.onrender.com` URL.
 
+### Option C: Vercel Frontend + Cloud Backend (Recommended if using Vercel)
+Vercel hosts the React/Vite UI (`vercel.json` is preconfigured at repo root), while the Python FastAPI + Qiskit + OR-Tools + WebSocket backend runs on a persistent Python/Docker host (Render/Railway), because Qiskit + OR-Tools + XGBoost exceeds Vercel's 250 MB serverless bundle limit and requires persistent WebSockets:
+1. Deploy the backend first on Render (`https://render.com/deploy?repo=https://github.com/sushmitha147/QuantumMove`) to get `https://<your-backend>.onrender.com`.
+2. In Vercel (**[vercel.com/new](https://vercel.com/new)**), import `sushmitha147/QuantumMove`, set environment variable `VITE_API_URL=https://<your-backend>.onrender.com`, and click **Deploy**.
+
 ### Option B: Docker (Any Cloud Host / Railway / Fly.io)
 ```bash
 docker build -t quantummove .

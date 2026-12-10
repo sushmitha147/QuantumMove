@@ -20,6 +20,7 @@ function QuantumShell() {
     busyAction,
     statusNotice,
     wsConnected,
+    overview,
     simulation,
     resetAll,
   } = useQuantum();
@@ -107,6 +108,13 @@ function QuantumShell() {
         </header>
 
         <main className="mx-auto w-full max-w-[1380px] flex-1 p-4 lg:p-6">
+          {!loading && !overview && (
+            <div className="mb-4 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
+              <strong>Backend API unreachable:</strong>{" "}
+              {statusNotice?.text || "Waiting for FastAPI backend."} If deployed on Vercel, ensure{" "}
+              <code className="font-mono text-white">VITE_API_URL</code> points to your running FastAPI/Docker backend (or wait ~30s for cold-start wake-up and reload).
+            </div>
+          )}
           {loading ? (
             <div className="space-y-4">
               <div className="h-24 animate-pulse rounded-2xl bg-slate-900/70" />

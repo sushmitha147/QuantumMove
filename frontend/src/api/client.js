@@ -1,6 +1,7 @@
 /** REST + WebSocket API client for QuantumMove backend. */
 
-const API_BASE = "/api";
+const ENV_API = (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
+const API_BASE = ENV_API || "/api";
 
 async function request(path, options = {}) {
   const res = await fetch(`${API_BASE}${path}`, {
@@ -25,6 +26,13 @@ async function request(path, options = {}) {
 }
 
 export function getWebSocketUrl() {
+  if (import.meta.env.VITE_WS_URL) {
+    return import.meta.env.VITE_WS_URL;
+  }
+  if (ENV_API) {
+    const wsBase = ENV_API.replace(/^https:/, "wss:").replace(/^http:/, "ws:");
+    return `${wsBase}/ws/live`;
+  }
   const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
   return `${proto}//${window.location.host}/ws/live`;
 }
