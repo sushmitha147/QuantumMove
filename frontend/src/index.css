@@ -1,0 +1,78 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-obsidian: #07080d;
+  --bg-carbon: #0d0f17;
+  --bg-panel: #121521;
+  --border-subtle: rgba(148, 163, 184, 0.12);
+}
+
+html,
+body,
+#root {
+  min-block-size: 100dvh;
+  background-color: var(--bg-obsidian);
+  color: #f1f5f9;
+}
+
+.cmd-grid-bg {
+  background-color: var(--bg-obsidian);
+  background-image:
+    radial-gradient(ellipse 65% 45% at 15% -10%, rgba(139, 92, 246, 0.11), transparent 60%),
+    radial-gradient(ellipse 50% 35% at 85% 0%, rgba(56, 189, 248, 0.08), transparent 60%),
+    linear-gradient(rgba(148, 163, 184, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148, 163, 184, 0.03) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+}
+
+.qm-card {
+  background: linear-gradient(180deg, rgba(18, 21, 33, 0.94), rgba(13, 15, 23, 0.96));
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+}
+
+.qm-glass {
+  background: rgba(13, 15, 23, 0.82);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.qm-scroll {
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+}
+
+.qm-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.qm-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.qm-scroll::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.22);
+  border-radius: 999px;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.leaflet-container {
+  background: #090b12 !important;
+  font-family: "Space Grotesk", "Inter", system-ui, sans-serif !important;
+}
+.qm-dark-tiles {
+  filter: invert(96%) hue-rotate(180deg) brightness(92%) contrast(94%) saturate(75%);
+}
+.leaflet-control-attribution {
+  background: rgba(7, 8, 13, 0.78) !important;
+  color: #94a3b8 !important;
+  font-size: 10px !important;
+}
+.leaflet-control-attribution a {
+  color: #38bdf8 !important;
+}

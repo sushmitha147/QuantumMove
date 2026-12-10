@@ -1,0 +1,32 @@
+{
+  "model_name": "XGBoost Regressor",
+  "sklearn_baseline": {
+    "mae": 1.898,
+    "rmse": 2.373
+  },
+  "xgboost_benchmark": {
+    "mae": 1.878,
+    "rmse": 2.355
+  },
+  "mae": 1.878,
+  "rmse": 2.355,
+  "train_samples": 1843,
+  "test_samples": 461,
+  "split_strategy": "Chronological 80/20 time-ordered split",
+  "feature_columns": [
+    "route_idx",
+    "hour",
+    "minute_slot",
+    "day_of_week",
+    "is_weekend",
+    "historical_avg_demand",
+    "prev_interval_demand",
+    "recent_boardings",
+    "recent_alightings",
+    "current_occupancy",
+    "traffic_factor",
+    "event_boost"
+  ],
+  "trained_at": "2026-12-10T16:00:00.555540+00:00",
+  "dataset_path": "hyderabad_bus_demand.csv"
+}
