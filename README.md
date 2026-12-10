@@ -66,3 +66,19 @@ Open **http://127.0.0.1:5173** in your browser.
 ```powershell
 backend\.venv\Scripts\python.exe -m pytest -v backend/tests/test_backend.py
 ```
+
+---
+
+## Deploy Live to a Public Global URL
+
+This repository includes a unified multi-stage [`Dockerfile`](Dockerfile) (React/Vite + FastAPI + OR-Tools + Qiskit) and [`render.yaml`](render.yaml) Blueprint so one service hosts the UI, `/api/*` endpoints, and `/ws/live` WebSockets together:
+
+### Option A: Render (1-Click Blueprint from GitHub)
+1. Open **https://render.com/deploy?repo=https://github.com/sushmitha147/QuantumMove** (or sign in at [dashboard.render.com](https://dashboard.render.com) → **New +** → **Blueprint** → connect `sushmitha147/QuantumMove`).
+2. Render reads `render.yaml` and `Dockerfile`, builds the frontend & Python runtime, and gives you a public `https://quantummove-xxxx.onrender.com` URL.
+
+### Option B: Docker (Any Cloud Host / Railway / Fly.io)
+```bash
+docker build -t quantummove .
+docker run -p 8000:8000 -e PORT=8000 quantummove
+```

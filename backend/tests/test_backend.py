@@ -37,6 +37,13 @@ def test_health_and_network_seed(client):
     assert h["routes"] == 3
     assert h["buses"] == 6
 
+    # Production unified prefix & SPA serving checks
+    h_api = client.get("/api/health")
+    assert h_api.status_code == 200 and h_api.json()["status"] == "ok"
+    spa_res = client.get("/")
+    assert spa_res.status_code == 200
+    assert "QuantumMove" in spa_res.text
+
     routes = client.get("/routes").json()["routes"]
     assert len(routes) == 3
     assert all(r["is_simulated_demo"] is True for r in routes)
