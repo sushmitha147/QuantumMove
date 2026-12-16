@@ -26,7 +26,11 @@ from services.location_service import (
 )
 from services.ml_pipeline import run_demand_prediction
 from services.quantum_optimizer import solve_qaoa_scheduling
-from services.simulation_engine import sim_state
+from services.simulation_engine import (
+    load_location_from_db,
+    save_location_to_db,
+    sim_state,
+)
 
 
 def run_whatif_scenario(
@@ -209,6 +213,8 @@ def run_whatif_scenario(
 
 def reset_to_baseline(db: Session, reset_location: bool = False) -> dict:
     """Restore database, simulation clock, ML forecasts, and baseline schedule for current (or default) Indian location."""
+    if not reset_location:
+        load_location_from_db(db)
     sim_state.reset(reset_location=reset_location)
     loc = sim_state.active_location
     network_spec = (
@@ -224,6 +230,7 @@ def reset_to_baseline(db: Session, reset_location: bool = False) -> dict:
         )
     )
     seed_database(db, force_reset=True, network_spec=network_spec)
+    save_location_to_db(db, loc)
     pred_result = run_demand_prediction(db)
     baseline_metrics = evaluate_baseline_against_current_demand(db)
     return {
@@ -261,6 +268,7 @@ def switch_simulation_location(
         sim_state.set_location(network_spec["location"])
 
     seed_database(db, force_reset=True, network_spec=network_spec)
+    save_location_to_db(db, sim_state.active_location)
     pred_result = run_demand_prediction(db)
     baseline_metrics = evaluate_baseline_against_current_demand(db)
     quantum_res = solve_qaoa_scheduling(db, layers=2, shots=512, optimize_angles=True, route_focus="R1")

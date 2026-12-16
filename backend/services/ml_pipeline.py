@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import joblib
@@ -24,7 +25,9 @@ except Exception:
 
 from models import Alert, Bus, DemandPrediction, Route, ScenarioHistory
 
-ARTIFACTS_DIR = Path(__file__).resolve().parent.parent / "ml_artifacts"
+READONLY_ARTIFACTS_DIR = Path(__file__).resolve().parent.parent / "ml_artifacts"
+IS_VERCEL = bool(os.environ.get("VERCEL") or os.environ.get("AWS_LAMBDA_FUNCTION_NAME"))
+ARTIFACTS_DIR = Path("/tmp/ml_artifacts") if IS_VERCEL else READONLY_ARTIFACTS_DIR
 DATASET_PATH = ARTIFACTS_DIR / "hyderabad_bus_demand.csv"
 MODEL_PATH = ARTIFACTS_DIR / "demand_model.joblib"
 METRICS_PATH = ARTIFACTS_DIR / "model_metrics.json"
@@ -234,14 +237,18 @@ def train_and_save_model(force_regen: bool = False) -> dict:
 
 
 def ensure_model_loaded() -> tuple[dict | None, dict]:
-    """Load saved Joblib bundle or train if absent. Returns (bundle, metrics)."""
-    if not MODEL_PATH.exists():
+    """Load saved Joblib bundle (preferring writable path, falling back to bundled artifacts) or retrain cleanly."""
+    for candidate_path in (MODEL_PATH, READONLY_ARTIFACTS_DIR / "demand_model.joblib"):
+        if candidate_path.exists():
+            try:
+                bundle = joblib.load(candidate_path)
+                return bundle, bundle.get("metrics", {})
+            except Exception:
+                continue
+    try:
         metrics = train_and_save_model()
         bundle = joblib.load(MODEL_PATH)
         return bundle, metrics
-    try:
-        bundle = joblib.load(MODEL_PATH)
-        return bundle, bundle.get("metrics", {})
     except Exception as exc:
         return None, {"error": str(exc), "mae": None, "rmse": None, "model_name": "Fallback Baseline"}
 

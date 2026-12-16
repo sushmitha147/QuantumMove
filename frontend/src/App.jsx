@@ -108,6 +108,11 @@ function QuantumShell() {
         </header>
 
         <main className="mx-auto w-full max-w-[1380px] flex-1 p-4 lg:p-6">
+          {statusNotice?.tone === "error" && (
+            <div className="mb-4 rounded-xl border border-rose-500/45 bg-rose-500/10 px-4 py-3 text-xs text-rose-200">
+              <strong>API Error:</strong> {statusNotice.text}
+            </div>
+          )}
           {!loading && !overview && (
             <div className="mb-4 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
               <strong>Backend API unreachable:</strong>{" "}

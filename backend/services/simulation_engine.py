@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import math
+import time
 from datetime import datetime, timezone
 from sqlalchemy.orm import Session
 
-from models import Alert, Bus, Route, RouteStop, ScenarioHistory, Stop
+from models import Alert, Bus, Route, RouteStop, ScenarioHistory, Stop, SystemSetting
 from services.location_service import DEFAULT_LOCATION
 
 
@@ -18,6 +19,7 @@ class SimulationState:
         self.sim_clock_minutes: int = 480  # Starts at 08:00 AM
         self.active_scenario: str | None = None
         self.active_location: dict = dict(DEFAULT_LOCATION)
+        self.last_tick_ts: float = time.monotonic()
 
     def reset(self, reset_location: bool = False) -> None:
         self.running = True
@@ -25,6 +27,7 @@ class SimulationState:
         self.tick_count = 0
         self.sim_clock_minutes = 480
         self.active_scenario = None
+        self.last_tick_ts = time.monotonic()
         if reset_location:
             self.active_location = dict(DEFAULT_LOCATION)
 
@@ -34,6 +37,7 @@ class SimulationState:
         self.tick_count = 0
         self.sim_clock_minutes = 480
         self.active_scenario = None
+        self.last_tick_ts = time.monotonic()
 
     @property
     def sim_time_label(self) -> str:
@@ -87,11 +91,29 @@ def _nearest_route_stop(route_stops: list[RouteStop], progress: float) -> str | 
     return best.stop_id
 
 
+def save_location_to_db(db: Session, location: dict) -> None:
+    row = db.query(SystemSetting).filter(SystemSetting.key == "active_location").first()
+    if row is None:
+        db.add(SystemSetting(key="active_location", value_json=dict(location)))
+    else:
+        row.value_json = dict(location)
+        row.updated_at = datetime.now(timezone.utc)
+    db.commit()
+
+
+def load_location_from_db(db: Session) -> dict:
+    row = db.query(SystemSetting).filter(SystemSetting.key == "active_location").first()
+    if row and isinstance(row.value_json, dict) and "place_name" in row.value_json:
+        sim_state.active_location = dict(row.value_json)
+    return sim_state.active_location
+
+
 def step_simulation(db: Session) -> dict:
-    """Advance bus simulated GPS positions along Hyderabad demo corridors deterministically."""
+    """Advance bus simulated GPS positions along demo corridors deterministically."""
     if not sim_state.running:
         return get_simulation_snapshot(db)
 
+    sim_state.last_tick_ts = time.monotonic()
     sim_state.tick_count += 1
     if sim_state.tick_count % 3 == 0:
         sim_state.sim_clock_minutes = (sim_state.sim_clock_minutes + 1) % 1440
@@ -164,8 +186,11 @@ def step_simulation(db: Session) -> dict:
     return get_simulation_snapshot(db)
 
 
-def get_simulation_snapshot(db: Session) -> dict:
+def get_simulation_snapshot(db: Session, advance_if_stale: bool = False) -> dict:
     """Return full live simulation state (routes, stops, buses, controls, simulated-GPS notice)."""
+    load_location_from_db(db)
+    if advance_if_stale and sim_state.running and (time.monotonic() - sim_state.last_tick_ts) >= 2.0:
+        return step_simulation(db)
     routes = db.query(Route).order_by(Route.id.asc()).all()
     stops = db.query(Stop).order_by(Stop.id.asc()).all()
     route_stops = db.query(RouteStop).order_by(RouteStop.route_id.asc(), RouteStop.sequence.asc()).all()

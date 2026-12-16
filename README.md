@@ -1,5 +1,7 @@
 # QuantumMove — Predict. Optimize. Move Smarter.
 
+**Live Production App:** https://quantum-move.vercel.app
+
 **QuantumMove** is a focused, interactive AI-powered and quantum-assisted public transport scheduling and simulation prototype.
 
 > **Disclaimer:** Corridors (`QM-101`, `QM-102`, `QM-103`), simulated GPS positions, and baseline demand curves are illustrative Hyderabad-inspired demonstration datasets, not connected to official live transit APIs or physical ticket machines.

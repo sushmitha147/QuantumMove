@@ -50,7 +50,10 @@ export function QuantumProvider({ children }) {
         api.getAnalytics(),
         api.getSimulationState(),
         api.getQuantumCompare(),
-        api.getLocationPresets().catch(() => ({ locations: [] })),
+        api.getLocationPresets().catch((err) => {
+          console.error("Failed to fetch location presets:", err);
+          return { locations: [] };
+        }),
       ]);
       setOverview(analyticsRes.overview);
       setPredictions(analyticsRes.predictions);
@@ -60,7 +63,8 @@ export function QuantumProvider({ children }) {
       setQuantum(qRes);
       if (locRes?.locations?.length) setLocationPresets(locRes.locations);
     } catch (err) {
-      setNotice(`Sync failed: ${err.message}`, "error");
+      console.error("QuantumMove initial sync error:", err);
+      setNotice(`Backend API unreachable — ${err.message}`, "error");
     } finally {
       setLoading(false);
     }
@@ -152,6 +156,17 @@ export function QuantumProvider({ children }) {
       if (wsRef.current) wsRef.current.close();
     };
   }, []);
+
+  // HTTP polling fallback when WebSocket is disconnected (e.g., serverless runtime)
+  useEffect(() => {
+    if (wsConnected || loading) return undefined;
+    const poll = setInterval(() => {
+      api.getSimulationState().then(setSimulation).catch((err) => {
+        console.warn("Simulation poll error:", err.message);
+      });
+    }, 3500);
+    return () => clearInterval(poll);
+  }, [wsConnected, loading]);
 
   const dispatchConductorApi = useCallback(async (item) => {
     if (item.kind === "paid_ticket") return api.recordTicket(item.payload);
@@ -339,17 +354,29 @@ export function QuantumProvider({ children }) {
       setBusyAction("location");
       try {
         const res = await api.setSimulationLocation(locPayload);
-        await refreshAll();
+        if (res.simulation) setSimulation(res.simulation);
+        if (res.overview) setOverview(res.overview);
+        if (res.schedules) setSchedules(res.schedules);
+        if (res.passengers) setPassengers(res.passengers);
+        if (res.quantum) {
+          setQuantum((prev) => ({
+            latest: res.quantum,
+            history: [res.quantum, ...(prev?.history || []).filter((r) => r.id !== res.quantum.id).slice(0, 4)],
+          }));
+        }
+        const latestPred = await api.getPredictionsLatest();
+        setPredictions(latestPred);
         setNotice(res.message || `Simulation moved to ${locPayload.place_name}.`, "success");
         return res;
       } catch (err) {
+        console.error("Location switch error:", err);
         setNotice(`Location switch failed: ${err.message}`, "error");
         throw err;
       } finally {
         setBusyAction(null);
       }
     },
-    [refreshAll, setNotice]
+    [setNotice]
   );
 
   const controlSimulation = useCallback(

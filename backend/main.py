@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import os
+import threading
 from contextlib import asynccontextmanager, suppress
 from datetime import datetime, timezone
 from pathlib import Path
@@ -59,10 +61,38 @@ from services.scenario_service import (
 from services.simulation_engine import (
     apply_simulation_control,
     get_simulation_snapshot,
+    load_location_from_db,
     sim_state,
     step_simulation,
 )
 from services.websocket_manager import ws_manager
+
+_init_lock = threading.Lock()
+_initialized = False
+
+
+def ensure_backend_initialized() -> None:
+    """Idempotent initialization safe for both local ASGI lifespan and Vercel serverless cold starts."""
+    global _initialized
+    if _initialized:
+        return
+    with _init_lock:
+        if _initialized:
+            return
+        Base.metadata.create_all(bind=engine)
+        db = SessionLocal()
+        try:
+            seed_database(db, force_reset=False)
+            load_location_from_db(db)
+            ensure_model_loaded()
+            if db.query(DemandPrediction).count() == 0:
+                run_demand_prediction(db)
+            evaluate_baseline_against_current_demand(db)
+            if db.query(QuantumRun).count() == 0:
+                solve_qaoa_scheduling(db, layers=2, shots=512, optimize_angles=True, route_focus="R1")
+            _initialized = True
+        finally:
+            db.close()
 
 
 async def _simulation_loop() -> None:
@@ -84,36 +114,28 @@ async def _simulation_loop() -> None:
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    Base.metadata.create_all(bind=engine)
-    db = SessionLocal()
-    try:
-        seed_database(db, force_reset=False)
-        ensure_model_loaded()
-        if db.query(DemandPrediction).count() == 0:
-            run_demand_prediction(db)
-        evaluate_baseline_against_current_demand(db)
-        if db.query(QuantumRun).count() == 0:
-            solve_qaoa_scheduling(db, layers=2, shots=512, optimize_angles=True, route_focus="R1")
-    finally:
-        db.close()
-
-    sim_task = asyncio.create_task(_simulation_loop())
+    ensure_backend_initialized()
+    sim_task = None
+    if not os.environ.get("VERCEL"):
+        sim_task = asyncio.create_task(_simulation_loop())
     try:
         yield
     finally:
-        sim_task.cancel()
-        with suppress(asyncio.CancelledError):
-            await sim_task
+        if sim_task is not None:
+            sim_task.cancel()
+            with suppress(asyncio.CancelledError):
+                await sim_task
 
 
 class ApiPrefixMiddleware:
-    """Allow requests prefixed with /api (for production single-origin SPA serving) to hit FastAPI routes."""
+    """Allow /api prefixed requests and ensure lazy initialization in serverless runtimes."""
 
     def __init__(self, asgi_app):
         self.asgi_app = asgi_app
 
     async def __call__(self, scope, receive, send):
         if scope["type"] in ("http", "websocket"):
+            ensure_backend_initialized()
             path = scope.get("path", "")
             if path == "/api" or path.startswith("/api/"):
                 scope = dict(scope)
@@ -128,12 +150,22 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+ALLOWED_ORIGINS = [
+    "https://quantum-move.vercel.app",
+    "https://quantum-move-sushmitha147.vercel.app",
+    "http://127.0.0.1:5173",
+    "http://localhost:5173",
+    "http://127.0.0.1:8000",
+    "http://localhost:8000",
+]
+
 app.add_middleware(ApiPrefixMiddleware)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=ALLOWED_ORIGINS,
+    allow_origin_regex=r"^https://quantum-move.*\.vercel\.app$",
     allow_credentials=True,
-    allow_methods=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["*"],
 )
 
@@ -223,8 +255,11 @@ def _build_overview_payload(db: Session) -> dict:
 
 @app.get("/health")
 def health_check(db: Session = Depends(get_db)):
+    loc = load_location_from_db(db)
     return {
         "status": "ok",
+        "environment": "vercel" if os.environ.get("VERCEL") else "local",
+        "location": loc.get("place_name", "Hyderabad"),
         "routes": db.query(Route).count(),
         "buses": db.query(Bus).count(),
         "ws_clients": ws_manager.active_count,
@@ -567,18 +602,31 @@ async def set_simulation_location(payload: LocationSelectRequest, db: Session = 
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     latest_q = db.query(QuantumRun).order_by(QuantumRun.id.desc()).first()
+    sim_snap = get_simulation_snapshot(db)
+    sched_snap = get_schedules_overview(db)
+    pass_snap = get_current_passenger_summary(db)
+    ov_snap = _build_overview_payload(db)
+    q_snap = serialize_quantum_run(latest_q) if latest_q else None
+
     await ws_manager.broadcast(
         "location_changed",
         {
             "location": res["location"],
-            "simulation": get_simulation_snapshot(db),
-            "schedule": get_schedules_overview(db),
-            "passenger_summary": get_current_passenger_summary(db),
-            "overview": _build_overview_payload(db),
-            "quantum": serialize_quantum_run(latest_q) if latest_q else None,
+            "simulation": sim_snap,
+            "schedule": sched_snap,
+            "passenger_summary": pass_snap,
+            "overview": ov_snap,
+            "quantum": q_snap,
         },
     )
-    return res
+    return {
+        **res,
+        "simulation": sim_snap,
+        "schedules": sched_snap,
+        "passengers": pass_snap,
+        "overview": ov_snap,
+        "quantum": q_snap,
+    }
 
 
 @app.post("/simulation/reset")
@@ -619,7 +667,7 @@ async def simulation_control_endpoint(payload: SimulationControlRequest, db: Ses
 
 @app.get("/simulation/state")
 def simulation_state_endpoint(db: Session = Depends(get_db)):
-    return get_simulation_snapshot(db)
+    return get_simulation_snapshot(db, advance_if_stale=bool(os.environ.get("VERCEL")))
 
 
 @app.get("/analytics")
