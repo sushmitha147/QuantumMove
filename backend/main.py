@@ -158,6 +158,12 @@ ALLOWED_ORIGINS = [
     "http://127.0.0.1:8000",
     "http://localhost:8000",
 ]
+_extra_origins = os.environ.get("CORS_ORIGINS", "")
+if _extra_origins:
+    for _orig in _extra_origins.split(","):
+        _cleaned = _orig.strip().rstrip("/")
+        if _cleaned and _cleaned not in ALLOWED_ORIGINS:
+            ALLOWED_ORIGINS.append(_cleaned)
 
 app.add_middleware(ApiPrefixMiddleware)
 app.add_middleware(
@@ -256,9 +262,10 @@ def _build_overview_payload(db: Session) -> dict:
 @app.get("/health")
 def health_check(db: Session = Depends(get_db)):
     loc = load_location_from_db(db)
+    env_name = "render" if os.environ.get("RENDER") else ("vercel" if os.environ.get("VERCEL") else "local")
     return {
         "status": "ok",
-        "environment": "vercel" if os.environ.get("VERCEL") else "local",
+        "environment": env_name,
         "location": loc.get("place_name", "Hyderabad"),
         "routes": db.query(Route).count(),
         "buses": db.query(Bus).count(),

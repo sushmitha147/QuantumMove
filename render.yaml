@@ -2,9 +2,12 @@ services:
   - type: web
     name: quantummove
     runtime: docker
+    plan: free
     dockerfilePath: ./Dockerfile
     healthCheckPath: /health
     autoDeploy: true
     envVars:
       - key: PYTHONUNBUFFERED
         value: "1"
+      - key: CORS_ORIGINS
+        value: "https://quantum-move.vercel.app,https://quantum-move-sushmitha147.vercel.app"
