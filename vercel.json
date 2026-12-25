@@ -7,22 +7,10 @@
       "rewrites": [
         { "source": "/(.*)", "destination": "/index.html" }
       ]
-    },
-    "backend": {
-      "root": "backend",
-      "framework": "fastapi",
-      "entrypoint": "main:app",
-      "functions": {
-        "main.py": {
-          "maxDuration": 60,
-          "excludeFiles": "{tests/**,.venv/**,quantummove.db*}"
-        }
-      }
     }
   },
   "rewrites": [
-    { "source": "/api/(.*)", "destination": { "service": "backend" } },
-    { "source": "/ws/(.*)", "destination": { "service": "backend" } },
+    { "source": "/api/(.*)", "destination": "https://quantummove.onrender.com/api/$1" },
     { "source": "/(.*)", "destination": { "service": "frontend" } }
   ]
 }

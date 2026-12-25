@@ -52,7 +52,7 @@ export default function ConductorPage() {
         stop_id: selectedStopId,
         passenger_count: count,
         fare_inr: 25,
-      });
+      }).catch(() => {});
     } else if (kind === "free_boarding") {
       submitConductorEvent("free_boarding", {
         bus_id: selectedBus.id,
@@ -61,14 +61,14 @@ export default function ConductorPage() {
         passenger_count: count,
         boarding_type: "free_boarding",
         fare_inr: 0,
-      });
+      }).catch(() => {});
     } else {
       submitConductorEvent("alighting", {
         bus_id: selectedBus.id,
         route_id: activeRoute.id,
         stop_id: selectedStopId,
         passenger_count: count,
-      });
+      }).catch(() => {});
     }
   };
 

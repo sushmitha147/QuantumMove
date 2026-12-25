@@ -1,6 +1,7 @@
 /** REST + WebSocket API client for QuantumMove backend with timeouts, retries, and strict JSON validation. */
 
 const ENV_API = (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
+const RENDER_BACKEND_WS = "wss://quantummove.onrender.com/ws/live";
 const API_BASE = ENV_API || "/api";
 
 const TRANSIENT_STATUSES = new Set([502, 503, 504]);
@@ -99,23 +100,26 @@ export function getWebSocketUrl() {
     const wsBase = ENV_API.replace(/^https:/, "wss:").replace(/^http:/, "ws:");
     return `${wsBase}/ws/live`;
   }
+  if (typeof window !== "undefined" && window.location.hostname.endsWith(".vercel.app")) {
+    return RENDER_BACKEND_WS;
+  }
   const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
   return `${proto}//${window.location.host}/ws/live`;
 }
 
 export const api = {
-  health: () => request("/health", { timeoutMs: 10000 }),
-  getAnalytics: () => request("/analytics", { timeoutMs: 25000 }),
-  getRoutes: () => request("/routes"),
-  getBuses: () => request("/buses"),
-  getStops: () => request("/stops"),
-  getPassengersCurrent: () => request("/passengers/current"),
-  getSchedule: () => request("/schedule"),
-  getPredictionsLatest: () => request("/predict/latest"),
-  getQuantumCompare: () => request("/quantum/compare", { timeoutMs: 25000 }),
-  getAlerts: () => request("/alerts"),
-  getHistory: () => request("/history"),
-  getSimulationState: () => request("/simulation/state", { retries: 1 }),
+  health: () => request("/health", { timeoutMs: 45000 }),
+  getAnalytics: () => request("/analytics", { timeoutMs: 60000 }),
+  getRoutes: () => request("/routes", { timeoutMs: 30000 }),
+  getBuses: () => request("/buses", { timeoutMs: 30000 }),
+  getStops: () => request("/stops", { timeoutMs: 30000 }),
+  getPassengersCurrent: () => request("/passengers/current", { timeoutMs: 30000 }),
+  getSchedule: () => request("/schedule", { timeoutMs: 30000 }),
+  getPredictionsLatest: () => request("/predict/latest", { timeoutMs: 30000 }),
+  getQuantumCompare: () => request("/quantum/compare", { timeoutMs: 60000 }),
+  getAlerts: () => request("/alerts", { timeoutMs: 30000 }),
+  getHistory: () => request("/history", { timeoutMs: 30000 }),
+  getSimulationState: () => request("/simulation/state", { timeoutMs: 30000, retries: 1 }),
 
   recordTicket: (payload) =>
     request("/tickets", { method: "POST", body: JSON.stringify(payload), retries: 1 }),
@@ -132,17 +136,17 @@ export const api = {
     request("/schedule/approve", { method: "POST", body: JSON.stringify(payload), retries: 1 }),
 
   solveQuantum: (payload = {}) =>
-    request("/quantum/solve", { method: "POST", body: JSON.stringify(payload), timeoutMs: 45000 }),
+    request("/quantum/solve", { method: "POST", body: JSON.stringify(payload), timeoutMs: 60000 }),
 
   runScenario: (payload) =>
-    request("/simulation/scenario", { method: "POST", body: JSON.stringify(payload), timeoutMs: 40000 }),
+    request("/simulation/scenario", { method: "POST", body: JSON.stringify(payload), timeoutMs: 60000 }),
   resetSimulation: () =>
-    request("/simulation/reset", { method: "POST", timeoutMs: 30000 }),
+    request("/simulation/reset", { method: "POST", timeoutMs: 45000 }),
   controlSimulation: (payload) =>
-    request("/simulation/control", { method: "POST", body: JSON.stringify(payload), retries: 1 }),
-  getLocationPresets: () => request("/locations/presets"),
+    request("/simulation/control", { method: "POST", body: JSON.stringify(payload), timeoutMs: 25000, retries: 1 }),
+  getLocationPresets: () => request("/locations/presets", { timeoutMs: 30000 }),
   setSimulationLocation: (payload) =>
-    request("/simulation/location", { method: "POST", body: JSON.stringify(payload), timeoutMs: 45000 }),
+    request("/simulation/location", { method: "POST", body: JSON.stringify(payload), timeoutMs: 60000 }),
 
   dismissAlert: (id) =>
     request(`/alerts/${id}/dismiss`, { method: "POST" }),
